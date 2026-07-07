@@ -1,0 +1,50 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: momo-backend-ingress
+  namespace: {{ .Values.ns }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "400"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "400"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+        - path: /bck-api(/|$)(.*)
+          pathType: ImplementationSpecific
+          backend:
+            service:
+              name: momo-backend-service
+              port:
+                number: {{ .Values.backend.service_port }}
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: momo-frontend-ingress
+  namespace: {{ .Values.ns }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "400"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "400"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+        - path: /momo-store
+          pathType: Prefix
+          backend:
+            service:
+              name: momo-frontend-service
+              port:
+                number: {{ .Values.frontend.service_port }}
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: momo-frontend-service
+              port:
+                number: {{ .Values.frontend.service_port }}

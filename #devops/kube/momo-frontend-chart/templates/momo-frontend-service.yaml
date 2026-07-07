@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: momo-frontend-service
+  namespace: {{ .Values.ns }}
+spec:
+  type: ClusterIP
+  selector:
+    app: momo-frontend
+  ports:
+    - protocol: TCP
+      port: {{ .Values.frontend.service_port }}
+      targetPort: {{ .Values.frontend.docker_port }}

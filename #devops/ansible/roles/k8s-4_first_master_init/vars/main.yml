@@ -1,0 +1,4 @@
+# Путь: ./roles/k8s-4_first_master_init/vars/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# vars file for roles/k8s-4.0_master_init

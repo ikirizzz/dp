@@ -1,0 +1,22 @@
+# Путь: ./group_vars/yandex_cluster.yml
+#------------------------------------------------------------------------------------------------------------------------ 
+# === Kubernetes Yandex Cloud ===
+
+ha_enable: false
+
+# Настройки интерфейсов для Яндекса
+keepalived_interface: "eth0"
+
+# Версии компонентов
+kubernetes_version: "1.35"
+containerd_version: "1.7.*"
+containerd_pause_image: "registry.k8s.io/pause:3.10.1"
+
+# Конфигурация сети кластера
+cluster_name: "k8s-yandex-cluster"
+kubeadm_api_version: "kubeadm.k8s.io/v1beta4"
+calico_version: "3.29.0"
+pod_network_cidr: "192.168.0.0/16"
+
+# Указываем имя мастера для правильной отработки ролей джойна
+first_master: "vm-m1"

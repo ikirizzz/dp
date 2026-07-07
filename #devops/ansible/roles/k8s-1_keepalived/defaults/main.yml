@@ -1,0 +1,8 @@
+# Путь: ./roles/k8s-1_keepalived/defaults/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/k8s-1_keepalived
+keepalived_vip: "192.168.100.200"
+keepalived_interface: "enp0s9"
+keepalived_vrrp_id: 51
+keepalived_password: "ysl_pas"

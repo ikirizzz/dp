@@ -1,0 +1,4 @@
+# Путь: ./roles/k8s-6_worker_init_join/tests/inventory
+#SPDX-License-Identifier: MIT-0
+localhost
+

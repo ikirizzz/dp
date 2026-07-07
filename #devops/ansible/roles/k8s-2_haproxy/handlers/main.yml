@@ -1,0 +1,8 @@
+# Путь: ./roles/k8s-2_haproxy/handlers/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# handlers file for roles/k8s-2_haproxy
+- name: restart haproxy
+  systemd:
+    name: haproxy
+    state: restarted

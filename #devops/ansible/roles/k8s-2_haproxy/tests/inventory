@@ -1,0 +1,4 @@
+# Путь: ./roles/k8s-2_haproxy/tests/inventory
+#SPDX-License-Identifier: MIT-0
+localhost
+

@@ -1,0 +1,18 @@
+# Путь: ./playbooks/k8s-1_prepare.yml
+# playbooks/k8s-1_init.yml
+
+- name: настройка keepalived и haproxy (только для HA-кластера)
+  hosts: "{{ target_hosts | default('k8master') }}"
+  become: yes
+  roles:
+    - role: k8s-1_keepalived
+      when: ha_enable | default(false) | bool
+    - role: k8s-2_haproxy
+      when: ha_enable | default(false) | bool
+
+- name: базовая подготовка нод (установка containerd, kubelet)
+  hosts: "{{ target_hosts | default('vm_cluster') }}"
+  become: yes
+  roles:
+    - role: k8s-3_prepare
+      tags: prepare

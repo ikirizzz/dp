@@ -1,0 +1,7 @@
+# Путь: ./roles/k8s-3_prepare/defaults/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/k8s-3_prepare
+kubernetes_version: "1.35"
+containerd_version: "1.7.*"
+containerd_pause_image: "registry.k8s.io/pause:3.10.1"

@@ -1,0 +1,38 @@
+# Путь: ./roles/k8s-5_other_master_init_join/tasks/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-5_other_master_init_join
+- name: Получаем join команду
+  command: kubeadm token create --print-join-command
+  register: join_command
+  delegate_to: "{{ first_master }}"
+  run_once: true
+
+- name: Получаем certificate key
+  command: kubeadm init phase upload-certs --upload-certs
+  register: upload_certs
+  delegate_to: "{{ first_master }}"
+  run_once: true
+
+# --- подключаем мастер ---
+- name: Подключаем мастер к кластеру
+  command: >
+    {{ join_command.stdout }}
+    --control-plane
+    --certificate-key {{ upload_certs.stdout_lines[-1] }}
+  args:
+    creates: /etc/kubernetes/admin.conf
+
+# --- настраиваем kubectl ---
+- name: Создаём директорию .kube
+  file:
+    path: /root/.kube
+    state: directory
+    mode: "0755"
+
+- name: Копируем kubeconfig для root
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: yes
+    mode: "0600"

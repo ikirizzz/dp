@@ -1,0 +1,7 @@
+# Путь: ./roles/k8s-1_keepalived/tests/test.yml
+#SPDX-License-Identifier: MIT-0
+---
+- hosts: localhost
+  remote_user: root
+  roles:
+    - roles/k8s-1_keepalived

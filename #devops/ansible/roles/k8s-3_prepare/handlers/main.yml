@@ -1,0 +1,8 @@
+# Путь: ./roles/k8s-3_prepare/handlers/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# handlers file for roles/k8s-3_prepare
+- name: restart containerd
+  systemd:
+    name: containerd
+    state: restarted

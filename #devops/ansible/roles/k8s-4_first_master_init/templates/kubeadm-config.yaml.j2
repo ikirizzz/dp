@@ -1,0 +1,24 @@
+# Путь: ./roles/k8s-4_first_master_init/templates/kubeadm-config.yaml.j2
+apiVersion: {{ kubeadm_api_version }}
+kind: InitConfiguration
+localAPIEndpoint:
+  # Биндимся на внутренний серый IP-адрес виртуалки
+  advertiseAddress: "{{ ansible_default_ipv4.address }}"
+{% if ha_enable | default(false) | bool %}
+  bindPort: {{ haproxy_backend_port }}
+{% else %}
+  bindPort: 6443
+{% endif %}
+---
+apiVersion: {{ kubeadm_api_version }}
+kind: ClusterConfiguration
+clusterName: "{{ cluster_name }}"
+{% if ha_enable | default(false) | bool %}
+controlPlaneEndpoint: "{{ keepalived_vip }}:{{ haproxy_frontend_port }}"
+{% endif %}
+apiServer:
+  certSANs:
+    # Добавляем белый IP в сертификаты, чтобы управлять кластером снаружи
+    - "{{ ansible_host }}"
+networking:
+  podSubnet: "{{ pod_network_cidr }}"

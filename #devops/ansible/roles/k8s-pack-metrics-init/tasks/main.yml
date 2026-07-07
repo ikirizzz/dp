@@ -1,0 +1,31 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-pack-metrics-init
+- name: Проверяем, установлен ли Metrics Server
+  shell: kubectl get deployment metrics-server -n kube-system
+  register: metrics_server_check
+  failed_when: false  # Не падать, если команда вернула ошибку (сервер не найден)
+  changed_when: false # Эта задача никогда не меняет состояние системы
+  run_once: true      # Выполнить только один раз для всего кластера
+
+- name: Скачивание Metrics Server
+  get_url:
+    url: https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+    dest: /tmp/metrics-server.yaml
+  when: metrics_server_check.rc != 0  # Выполнить только если прошлая команда вернула ошибку (код не 0)
+  run_once: true
+
+- name: Добавление флага insecure-tls в конфиг
+  replace:
+    path: /tmp/metrics-server.yaml
+    regexp: '- --kubelet-use-node-status-port'
+    replace: "- --kubelet-use-node-status-port\n        - --kubelet-insecure-tls"
+  when: metrics_server_check.rc != 0
+  run_once: true
+
+- name: Установка Metrics Server в кластер
+  command: kubectl apply -f /tmp/metrics-server.yaml
+  environment:
+    KUBECONFIG: /root/.kube/config
+  when: metrics_server_check.rc != 0
+  run_once: true

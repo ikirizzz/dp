@@ -1,0 +1,4 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/k8s-pack_calico-workpack
+calico_version: "3.29.0"

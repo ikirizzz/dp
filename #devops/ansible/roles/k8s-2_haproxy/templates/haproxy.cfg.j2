@@ -1,0 +1,27 @@
+# Путь: ./roles/k8s-2_haproxy/templates/haproxy.cfg.j2
+global
+    log /dev/log local0
+    maxconn 2048
+    daemon
+
+defaults
+    log global
+    mode tcp
+    option tcplog
+    option dontlognull
+    timeout connect 5s
+    timeout client 50s
+    timeout server 50s
+    timeout tunnel 3h
+
+frontend k8s-apiserver
+    bind {{ keepalived_vip }}:{{ haproxy_frontend_port }}
+    mode tcp
+    default_backend k8s-apiserver
+
+backend k8s-apiserver
+    mode tcp
+    balance roundrobin
+{% for host in groups['k8master'] %}
+    server {{ host }} {{ hostvars[host]['ansible_host'] }}:{{ haproxy_backend_port }} check
+{% endfor %}

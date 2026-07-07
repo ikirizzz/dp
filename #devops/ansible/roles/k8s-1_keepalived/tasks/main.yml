@@ -1,0 +1,37 @@
+# Путь: ./roles/k8s-1_keepalived/tasks/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-1_keepalived
+- name: Обновляем кэш apt
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Устанавливаем keepalived
+  apt:
+    name: "keepalived"
+    state: present
+    force_apt_get: yes
+
+- name: Настраиваем ip_nonlocal_bind через sysctl.d
+  copy:
+    dest: /etc/sysctl.d/99-keepalived.conf
+    content: "net.ipv4.ip_nonlocal_bind = 1\n"
+    mode: "0644"
+
+- name: Применяем sysctl настройки
+  command: sysctl -p /etc/sysctl.d/99-keepalived.conf
+  changed_when: false
+
+- name: Деплоим конфиг keepalived из шаблона
+  template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: "0644"
+  notify: restart keepalived
+
+- name: Включаем и запускаем keepalived
+  systemd:
+    name: keepalived
+    enabled: yes
+    state: started

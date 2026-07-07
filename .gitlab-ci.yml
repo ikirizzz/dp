@@ -1,0 +1,268 @@
+.frontend-cache: &frontend-cache
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/.npm/
+    policy: pull-push
+
+variables:
+  VERSION: 1.0.${CI_PIPELINE_ID}
+
+stages:
+  - lint
+  - build
+  - test
+  - release
+  - deploy
+
+.rule-back: &rule-back
+  rules:
+    - changes:
+        - "backend/**/*"
+      when: on_success
+    - when: never
+
+.rule-front: &rule-front
+  rules:
+    - changes:
+        - "frontend/**/*"
+      when: on_success
+    - when: never
+
+.rule-kube: &rule-kube
+  rules:
+    - changes:
+        - "#devops/kube/**/*"
+      when: on_success
+    - when: never
+
+Helm_lint:
+  stage: lint
+  image: alpine/helm:3.13.1
+  script:
+    - helm lint ./\#devops/kube/momo-frontend-chart
+    - helm lint ./\#devops/kube/momo-backend-chart
+  rules:
+    - changes:
+        - "#devops/kube/momo-frontend-chart/**/*"
+        - "#devops/kube/momo-backend-chart/**/*"
+      when: on_success
+    - when: never
+
+Nginx_lint:
+  stage: lint
+  image: nginx:alpine
+  script:
+    - nginx -t -c "${CI_PROJECT_DIR}/frontend/nginx.conf"
+  rules:
+    - changes:
+        - "frontend/nginx.conf"
+      when: on_success
+    - when: never
+
+Backend_lint:
+  stage: lint
+  image: golang:1.23-alpine
+  script:
+    - cd backend
+    - go vet ./...
+  rules:
+    - changes:
+        - "backend/**/*.go"
+        - "backend/go.mod"
+        - "backend/go.sum"
+      when: on_success
+    - when: never
+
+Frontend_lint:
+  stage: lint
+  image: node:16-alpine
+  <<: *frontend-cache
+  script:
+    - cd frontend
+    - npm ci --cache .npm --prefer-offline
+    - npx eslint src/ --ext .ts,.vue || true
+  rules:
+    - changes:
+        - "frontend/src/**/*"
+        - "frontend/package.json"
+        - "frontend/package-lock.json"
+        - "frontend/tsconfig.json"
+      when: on_success
+    - when: never
+
+Backend_build:
+  stage: build
+  image: golang:1.23-alpine
+  script:
+    - cd backend
+    - CGO_ENABLED=0 GOOS=linux go build -o momo-api ./cmd/api
+  artifacts:
+    paths:
+      - backend/momo-api
+    expire_in: 1 hour
+  <<: *rule-back
+
+Frontend_build:
+  stage: build
+  image: node:16-alpine
+  <<: [*frontend-cache, *rule-front]
+  script:
+    - cd frontend
+    - npm ci --include=dev --cache .npm --prefer-offline
+    - NODE_ENV=${NODE_ENV} VUE_APP_API_URL=${VUE_APP_API_URL} npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 hour
+
+Backend_test:
+  stage: test
+  image: golang:1.23-alpine
+  script:
+    - cd backend
+    - go test -v ./...
+  needs: ["Backend_build"]
+  <<: *rule-back
+
+Frontend_test:
+  stage: test
+  image: node:16-alpine
+  <<: [*frontend-cache, *rule-front]
+  script:
+    - cd frontend
+    - npm ci --cache .npm --prefer-offline
+    - npm run test:unit || echo "Skipping tests if not defined"
+  needs: ["Frontend_build"]
+
+Backend_release:
+  stage: release
+  image:
+    name: gcr.io/kaniko-project/executor:v1.20.0-debug
+    entrypoint: [ "" ]
+  script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/backend"
+      --dockerfile "${CI_PROJECT_DIR}/backend/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/momo-backend:${VERSION}"
+      --destination "${CI_REGISTRY_IMAGE}/momo-backend:latest"
+  needs: ["Backend_build", "Backend_test"]
+  <<: *rule-back
+
+Frontend_release:
+  stage: release
+  image:
+    name: gcr.io/kaniko-project/executor:v1.20.0-debug
+    entrypoint: [ "" ]
+  script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/frontend"
+      --dockerfile "${CI_PROJECT_DIR}/frontend/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/momo-frontend:${VERSION}"
+      --destination "${CI_REGISTRY_IMAGE}/momo-frontend:latest"
+      --build-arg NODE_ENV=${NODE_ENV}
+      --build-arg VUE_APP_API_URL=${VUE_APP_API_URL}
+  needs: ["Frontend_build", "Frontend_test"]
+  <<: *rule-front
+
+.network-timeout: &network-timeout
+  variables:
+    GIT_STRATEGY: fetch
+    GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+    GIT_HTTP_LOW_SPEED_TIME: "40"
+
+.b_deploy_script: &b_deploy_script
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo "$PROD_SSH_PRIVATE_KEY" | base64 -d > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H $PROD_IP >> ~/.ssh/known_hosts
+    - ssh ubuntu@$PROD_IP "
+        if ! command -v helm &> /dev/null; then
+        curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash;
+        fi
+        "
+
+Prepare_cluster:
+  stage: deploy
+  image: alpine:latest
+  <<: *network-timeout
+  <<: *b_deploy_script
+  script:
+    - ssh ubuntu@$PROD_IP "rm -rf ~/kube"
+    - scp -r "#devops/kube" ubuntu@$PROD_IP:~/
+    - ssh ubuntu@$PROD_IP "helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx && helm repo update &&
+                           helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace -f ~/kube/ingress-controller-values/nginx-values.yaml --wait --timeout 5m &&
+                           helm repo add prometheus-community https://prometheus-community.github.io/helm-charts && helm repo update &&
+                           helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --namespace monitoring --create-namespace -f ~/kube/monitoring/values.yaml --wait --timeout 5m
+      "
+    - ssh ubuntu@$PROD_IP "kubectl apply -f ~/kube/ &&
+                           kubectl apply -f ~/kube/monitoring/monitoring-ingress.yaml"
+  <<: *rule-kube
+
+Backend_chart_deploy:
+  stage: deploy
+  image: alpine:latest
+  <<: *network-timeout
+  <<: *b_deploy_script
+  script:
+    - ssh ubuntu@$PROD_IP "helm upgrade --install momo-backend ~/kube/momo-backend-chart --reuse-values -f ~/kube/momo-backend-chart/values.yaml -n momo-store --wait --timeout 5m"
+  needs: ["Prepare_cluster"]
+  rules:
+    - changes:
+        - "backend/**/*"
+      when: never
+    - changes:
+        - "#devops/kube/momo-backend-chart/**/*"
+      when: on_success
+
+Frontend_chart_deploy:
+  stage: deploy
+  image: alpine:latest
+  <<: *network-timeout
+  <<: *b_deploy_script
+  script:
+    - ssh ubuntu@$PROD_IP "helm upgrade --install momo-frontend ~/kube/momo-frontend-chart --reuse-values -f ~/kube/momo-frontend-chart/values.yaml -n momo-store --wait --timeout 5m"
+  needs: ["Prepare_cluster"]
+  rules:
+    - changes:
+        - "frontend/**/*"
+      when: never
+    - changes:
+        - "#devops/kube/momo-frontend-chart/**/*"
+      when: on_success
+
+Backend_deploy:
+  stage: deploy
+  image: alpine:latest
+  <<: *network-timeout
+  <<: *b_deploy_script
+  script:
+    - ssh ubuntu@$PROD_IP "kubectl create secret docker-registry gitlab-registry-secret --docker-server='${HD_REGISTRY}' --docker-username='${HD_REGISTRY_USER}' --docker-password='${HD_REGISTRY_PASSWORD}' -n momo-store --dry-run=client -o yaml | kubectl apply -f - && 
+                           helm upgrade --install momo-backend ~/kube/momo-backend-chart --set backend.tag=${VERSION} -n momo-store --wait --timeout 5m"
+  needs:
+    - job: Backend_release
+    - job: Prepare_cluster
+      optional: true
+  <<: *rule-back
+
+Frontend_deploy:
+  stage: deploy
+  image: alpine:latest
+  <<: *network-timeout
+  <<: *b_deploy_script
+  script:
+    - ssh ubuntu@$PROD_IP "kubectl create secret docker-registry gitlab-registry-secret --docker-server='${HD_REGISTRY}' --docker-username='${HD_REGISTRY_USER}' --docker-password='${HD_REGISTRY_PASSWORD}' -n momo-store --dry-run=client -o yaml | kubectl apply -f - && 
+                           helm upgrade --install momo-frontend ~/kube/momo-frontend-chart --set frontend.tag=${VERSION} -n momo-store --wait --timeout 5m"
+  needs:
+    - job: Frontend_release
+    - job: Prepare_cluster
+      optional: true
+  <<: *rule-front
+

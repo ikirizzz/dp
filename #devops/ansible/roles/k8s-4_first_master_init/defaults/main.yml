@@ -1,0 +1,14 @@
+# Путь: ./roles/k8s-4_first_master_init/defaults/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/k8s-4.0_master_init
+kubernetes_version: "1.35"
+cluster_name: "k8s-cluster"
+kubeadm_api_version: "kubeadm.k8s.io/v1beta4"
+
+calico_version: "3.29.0"
+pod_network_cidr: "10.10.0.0/16"
+
+keepalived_vip: "192.168.100.200"
+haproxy_frontend_port: 8443
+haproxy_backend_port: 6443

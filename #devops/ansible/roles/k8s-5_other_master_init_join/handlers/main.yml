@@ -1,0 +1,4 @@
+# Путь: ./roles/k8s-5_other_master_init_join/handlers/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# handlers file for roles/k8s-4.1_master_connect

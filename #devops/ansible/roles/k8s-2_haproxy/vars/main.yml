@@ -1,0 +1,4 @@
+# Путь: ./roles/k8s-2_haproxy/vars/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# vars file for roles/k8s-2_haproxy

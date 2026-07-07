@@ -1,0 +1,7 @@
+# Путь: ./roles/k8s-2_haproxy/defaults/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/k8s-2_haproxy
+keepalived_vip: "192.168.100.200"
+haproxy_frontend_port: 8443
+haproxy_backend_port: 6443

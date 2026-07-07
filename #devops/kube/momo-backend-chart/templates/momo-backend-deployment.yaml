@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: momo-backend-deployment
+  namespace: {{ .Values.ns }}
+  annotations:
+    kubernetes.io/change-cause: "init man"
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.backend.RollingUpdate_maxSurge }}
+      maxUnavailable: {{ .Values.backend.RollingUpdate_maxUnavailable }}
+
+  selector:
+    matchLabels:
+      app: momo-backend
+  template:
+    metadata:
+      labels:
+        app: momo-backend
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 2
+        topologyKey: "kubernetes.io/hostname"
+        whenUnsatisfiable: DoNotSchedule #ScheduleAnyway DoNotSchedule     мягко и жестко
+        labelSelector:
+          matchLabels:
+            app: momo-backend
+
+      imagePullSecrets:
+        - name: gitlab-registry-secret
+      containers:
+        - name: momo-backend
+          image: "{{ .Values.backend.repository }}:{{ .Values.backend.tag }}"
+          ports:
+          - containerPort: {{ .Values.backend.docker_port }}
+          resources:
+            requests:
+              cpu: {{ .Values.backend.requests.cpu }}
+              memory: {{ .Values.backend.requests.memory }}
+            limits:
+              cpu: {{ .Values.backend.limits.cpu }}
+              memory: {{ .Values.backend.limits.memory }}
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.backend.docker_port }}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /categories
+              port: {{ .Values.backend.docker_port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3

@@ -1,0 +1,18 @@
+# Путь: ./roles/k8s-1_keepalived/templates/keepalived.conf.j2
+vrrp_instance VI_1 {
+    state BACKUP
+    nopreempt
+    interface {{ keepalived_interface }}
+    virtual_router_id {{ keepalived_vrrp_id }}
+    priority {{ ansible_host.split('.')[-1] }}
+    advert_int 1
+
+    authentication {
+        auth_type PASS
+        auth_pass {{ keepalived_password }}
+    }
+
+    virtual_ipaddress {
+        {{ keepalived_vip }}
+    }
+}

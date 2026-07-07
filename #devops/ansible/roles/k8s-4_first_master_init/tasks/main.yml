@@ -1,0 +1,85 @@
+# Путь: ./roles/k8s-4_first_master_init/tasks/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-4.0_master_init
+
+- name: Деплоим kubeadm config
+  template:
+    src: kubeadm-config.yaml.j2
+    dest: /tmp/kubeadm-config.yaml
+
+- name: Инициализируем кластер
+#ignore-preflight-errors=Port-{{}} игнорировать ошибку порта который слушает прокси (интерфейсы не пересекаются)
+  command: >
+    kubeadm init
+    --config /tmp/kubeadm-config.yaml
+    --upload-certs
+  args:
+    creates: /etc/kubernetes/admin.conf
+
+
+# --- kubectl ---
+- name: Создаём директорию .kube
+  file:
+    path: /root/.kube
+    state: directory
+    mode: "0755"
+
+- name: Копируем kubeconfig для root
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: yes
+    mode: "0600"
+
+- name: Создаём директорию .kube (для обычного пользователя)
+  file:
+    path: "/home/{{ ansible_user }}/.kube"
+    state: directory
+    mode: "0755"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+  when: ansible_user != 'root'
+
+- name: Копируем kubeconfig (для обычного пользователя)
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "/home/{{ ansible_user }}/.kube/config"
+    remote_src: yes
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: ansible_user != 'root'
+
+# --- calico ---
+- name: Скачиваем манифест calico
+  get_url:
+    url: "https://raw.githubusercontent.com/projectcalico/calico/v{{ calico_version }}/manifests/calico.yaml"
+    dest: /tmp/calico.yaml
+    mode: "0644"
+
+- name: Прописываем pod CIDR в calico
+  replace:
+    path: /tmp/calico.yaml
+    regexp: '# - name: CALICO_IPV4POOL_CIDR'
+    replace: '- name: CALICO_IPV4POOL_CIDR'
+
+- name: Прописываем значение CIDR в calico
+  replace:
+    path: /tmp/calico.yaml
+    regexp: '#   value: ".*"'
+    replace: '  value: "{{ pod_network_cidr }}"'
+
+- name: Ждём готовности кластера
+  command: kubectl get nodes
+  environment:
+    KUBECONFIG: /root/.kube/config
+  register: nodes_ready
+  until: nodes_ready.rc == 0
+  retries: 20
+  delay: 10
+
+- name: Применяем calico
+  command: kubectl apply -f /tmp/calico.yaml
+  environment:
+    KUBECONFIG: /root/.kube/config

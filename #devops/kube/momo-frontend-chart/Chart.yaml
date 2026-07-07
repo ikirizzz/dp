@@ -1,0 +1,5 @@
+apiVersion: v2
+name: momo-frontend
+description: A Helm chart for Momo Store application
+type: application
+version: 1.0.0

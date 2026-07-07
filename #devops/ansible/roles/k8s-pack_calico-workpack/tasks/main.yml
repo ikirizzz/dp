@@ -1,0 +1,17 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-pack_calico-workpack
+
+- name: Скачиваем calicoctl
+  get_url:
+    url: "https://github.com/projectcalico/calico/releases/download/v{{ calico_version }}/calicoctl-linux-amd64"
+    dest: /usr/local/bin/calicoctl
+    mode: "0744"
+
+- name: Настраиваем переменные окружения для calicoctl (DATASTORE и KUBECONFIG)
+  blockinfile:
+    path: /root/.bashrc
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - CALICOCTL"
+    block: |
+      export DATASTORE_TYPE=kubernetes
+      export KUBECONFIG=~/.kube/config

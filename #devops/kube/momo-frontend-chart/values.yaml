@@ -1,0 +1,21 @@
+ns: "momo-store"
+frontend:
+  repository: "praktikum.gitlab.yandexcloud.net:5050/s20377083/momo-store-pr/momo-frontend"
+  #tag: "1.0.1"
+  replicas: 2
+  RollingUpdate_maxSurge: "50%"
+  RollingUpdate_maxUnavailable: 0
+  docker_port: 80
+  service_port: 80
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "300m"
+    memory: "256Mi"
+  hpa:
+    cpu_limit: 70
+    memory_limit: 80
+    maxReplicas: 5
+backend:
+  service_port: 8081

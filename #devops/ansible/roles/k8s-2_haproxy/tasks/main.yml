@@ -1,0 +1,27 @@
+# Путь: ./roles/k8s-2_haproxy/tasks/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-2_haproxy
+- name: Обновляем кэш apt
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Устанавливаем haproxy
+  apt:
+    name: "haproxy"
+    state: present
+    force_apt_get: yes
+
+- name: Деплоим конфиг haproxy из шаблона
+  template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    mode: "0644"
+  notify: restart haproxy
+
+- name: Включаем и запускаем haproxy
+  systemd:
+    name: haproxy
+    enabled: yes
+    state: started

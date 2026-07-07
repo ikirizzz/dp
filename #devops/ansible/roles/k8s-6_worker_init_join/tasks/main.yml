@@ -1,0 +1,14 @@
+# Путь: ./roles/k8s-6_worker_init_join/tasks/main.yml
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/k8s-6_worker_init_join
+- name: Получаем join команду
+  command: kubeadm token create --print-join-command
+  register: join_command
+  delegate_to: "{{ first_master }}"
+  run_once: true
+
+- name: Подключаем воркер к кластеру
+  command: "{{ join_command.stdout }}"
+  args:
+    creates: /etc/kubernetes/kubelet.conf
